@@ -28,6 +28,7 @@ class CsRooflineToolkit < Formula
   end
 
   on_linux do
+    depends_on "patchelf" => :build
     depends_on "at-spi2-core"
     depends_on "cairo"
     depends_on "fontconfig"
@@ -76,8 +77,13 @@ class CsRooflineToolkit < Formula
     rewrite_shebang detected_python_shebang, libexec/"ert/ert", *(libexec/"ert/Scripts").glob("*.py")
     bin.write_exec_script libexec/"ert/ert"
 
-    gcc_major = Formula["gcc"].version.major
-    cxx = formula_opt_bin("gcc")/"g++-#{gcc_major}"
+    # `gcc` names its compilers by major version, which changes when it is
+    # upgraded, so find the current one each time ERT compiles.
+    (libexec/"g++").write <<~SH
+      #!/bin/bash
+      exec "#{formula_opt_bin("gcc")}"/g++-[0-9]* "$@"
+    SH
+    (libexec/"g++").chmod 0755
     (libexec/"ert/Config/config.homebrew").write <<~EOS
       # Homebrew's GCC with OpenMP, without MPI. Set ERT_PROCS_THREADS and
       # ERT_OPENMP_THREADS to the threads to measure, and add CPU flags such as
@@ -97,10 +103,10 @@ class CsRooflineToolkit < Formula
       ERT_FLOPS   1,2,4,8,16
       ERT_ALIGN   32
 
-      ERT_CC      #{cxx}
+      ERT_CC      #{opt_libexec}/g++
       ERT_CFLAGS  -O3
 
-      ERT_LD      #{cxx}
+      ERT_LD      #{opt_libexec}/g++
       ERT_LDFLAGS
       ERT_LDLIBS
 
@@ -127,6 +133,12 @@ class CsRooflineToolkit < Formula
     resource("javafx").stage do
       (libexec/"javafx").install Dir["lib/javafx.{base,graphics,controls,swing}.jar"],
                                  Dir["lib/lib{decora,glass,javafx,prism}*"], "legal"
+    end
+    # JavaFX's prebuilt libraries look for GTK, X11 and GL only in system paths.
+    if OS.linux?
+      (libexec/"javafx").glob("*.so").each do |so|
+        system "patchelf", "--set-rpath", HOMEBREW_PREFIX/"lib", so
+      end
     end
     # The jar's own loader can't see JavaFX on the module path, so run its main
     # class from a class path of the jars it bundles.
