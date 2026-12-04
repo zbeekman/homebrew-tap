@@ -8,6 +8,13 @@ Or `brew tap zbeekman/tap`, trust the formula with
 See [Tap Trust](https://docs.brew.sh/Tap-Trust).
 
 ## Formulae
+- `cs-roofline-toolkit`: Berkeley Lab's Empirical Roofline Tool, `ert`, which
+  measures a machine's roofline, and the Roofline Visualizer,
+  `rooflineVisualizer`, which shows the JSON files `ert` writes. Its sample
+  `config.homebrew` builds ERT's kernels with Homebrew's GCC and OpenMP, as
+  Apple's clang has no OpenMP. Upstream has no tags, so it installs the latest
+  commit as 1.1.0. The visualizer runs on `openjdk` with the JavaFX SDK, which
+  no formula provides, so the formula downloads it from Gluon.
 - `opencoarrays-mpich`: OpenCoarrays, the Coarray Fortran library and its
   `caf` and `cafrun` wrappers, built with GCC and MPICH rather than
   homebrew/core's `opencoarrays`, which uses Open MPI. It conflicts with
