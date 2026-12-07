@@ -20,6 +20,14 @@ module Homebrew
       # Brew lists subcommands in reverse order of definition, so `stats`,
       # defined last, comes first.
       class RestampSubcommand < Homebrew::AbstractSubcommand
+        # `extend T::Generic` is redundant on brew main, where `AbstractSubcommand`
+        # is generic, but `type_member` needs it on releases up to 7.0.19, where it
+        # is not. Remove it once a tagged release has a generic `AbstractSubcommand`.
+        extend T::Generic
+
+        Context = type_member { { fixed: NilClass } }
+        Targets = type_member { { fixed: NilClass } }
+
         subcommand_args do
           usage_banner <<~EOS
             `brew build-times restamp` [<formula> ...]:
@@ -41,6 +49,11 @@ module Homebrew
       end
 
       class NoteSubcommand < Homebrew::AbstractSubcommand
+        extend T::Generic
+
+        Context = type_member { { fixed: NilClass } }
+        Targets = type_member { { fixed: NilClass } }
+
         subcommand_args do
           usage_banner <<~EOS
             `brew build-times note` <formula> <text>:
@@ -59,6 +72,11 @@ module Homebrew
       end
 
       class RunSubcommand < Homebrew::AbstractSubcommand
+        extend T::Generic
+
+        Context = type_member { { fixed: NilClass } }
+        Targets = type_member { { fixed: NilClass } }
+
         subcommand_args do
           usage_banner <<~EOS
             `brew build-times run` [<number>]:
@@ -95,6 +113,11 @@ module Homebrew
       end
 
       class RunsSubcommand < Homebrew::AbstractSubcommand
+        extend T::Generic
+
+        Context = type_member { { fixed: NilClass } }
+        Targets = type_member { { fixed: NilClass } }
+
         subcommand_args do
           usage_banner <<~EOS
             `brew build-times runs`:
@@ -118,6 +141,11 @@ module Homebrew
       end
 
       class HistogramSubcommand < Homebrew::AbstractSubcommand
+        extend T::Generic
+
+        Context = type_member { { fixed: NilClass } }
+        Targets = type_member { { fixed: NilClass } }
+
         subcommand_args do
           usage_banner <<~EOS
             `brew build-times histogram` [`--poured`] [`--builds`] [`--smooth`] [`--linear`] [`--quartiles`] [<formula> ...]:
@@ -176,6 +204,11 @@ module Homebrew
       end
 
       class StatsSubcommand < Homebrew::AbstractSubcommand
+        extend T::Generic
+
+        Context = type_member { { fixed: NilClass } }
+        Targets = type_member { { fixed: NilClass } }
+
         subcommand_args default: true do
           usage_banner <<~EOS
             `brew build-times stats` [`--sort=`<key>] [`--reverse`] [`--quartiles`] [`--json`[`=`<version>]] [<formula> ...]:
