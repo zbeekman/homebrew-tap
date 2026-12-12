@@ -1061,6 +1061,13 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
                           ["foo", bottle.to_s] => [["install", "--formula", "--yes", "--display-times", "foo"]])
     end
 
+    it "asks by the plan of the formula named first when one is named twice" do
+      stub_formula("dep")
+      stub_formula_path(stub_formula("foo", deps: %w[dep]))
+      expect(Homebrew::Ask).not_to receive(:confirm?)
+      run_to_end(bottle_file.to_s, "foo")
+    end
+
     it "stops before running anything on a bottle file gone since it was loaded, rather than pour another bottle",
        :aggregate_failures do
       stub_cask("firefox", nil)

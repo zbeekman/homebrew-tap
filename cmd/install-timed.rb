@@ -186,12 +186,16 @@ module Homebrew
         # or a newer pinned one) is reported and left out, and the rest go on:
         # `FormulaInstaller#prelude`, without its downloads. Brew works out the
         # dependencies it prints and asks about before it reads the bottle
-        # manifests, and those it installs after, so they are checked
-        # (`verify_deps_exist`, which keeps them) first. A formula named twice
+        # manifests, and those it installs after. So `verify_deps_exist` runs
+        # first, and a copy of each installer is kept before the bottle is
+        # read: `determine_bottle_tab_attributes` may drop the cached
+        # dependencies when the bottle records others. A formula named twice
         # (e.g. by name and as a bottle file) is installed as named first, as
         # brew skips the second (`check_installation_already_attempted`).
+        before_bottle = T.let({}.compare_by_identity, T::Hash[FormulaInstaller, FormulaInstaller])
         installers = Install.select_formula_installers(installers, action: lambda do |installer|
           installer.verify_deps_exist unless installer.ignore_deps?
+          before_bottle[installer] = installer.dup
           installer.determine_bottle_tab_attributes
           installer.forbidden_license_check
           installer.forbidden_tap_check
@@ -298,7 +302,8 @@ module Homebrew
                                         installed_on_request: !args.as_dependency?,
                                         dry_run:              args.dry_run?,
                                         **installer_options)
-        Install.ask_formulae(planned_installers, dependants, prompt: false, flags: args.flags_only,
+        asked_installers = planned_installers.map { |installer| before_bottle.fetch(installer) }
+        Install.ask_formulae(asked_installers, dependants, prompt: false, flags: args.flags_only,
                                                              **installer_options)
         # The outdated dependents brew's check finds are upgraded after the
         # batches, but never a named formula, as brew installs those itself
@@ -326,7 +331,7 @@ module Homebrew
         # of them, or install dependencies of the casks. Exits on "n"; returns
         # false without a terminal, where brew carries on unasked.
         cask_names = (new_casks | upgrading).map(&:full_name)
-        if !args.no_ask? && (Install.formulae_ask_prompt_needed?(planned_installers, dependants) ||
+        if !args.no_ask? && (Install.formulae_ask_prompt_needed?(asked_installers, dependants) ||
            Install.ask_prompt_needed?(planned_names: cask_names + cask_dependencies, requested_names: cask_names))
           Homebrew::Ask.confirm?(action: "installation")
         end
