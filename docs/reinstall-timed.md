@@ -33,6 +33,10 @@ named is pinned) but would upgrade outdated dependents of the named formulae,
 which `brew reinstall` then upgrades without asking. Without a terminal it
 carries on without asking, as `brew reinstall` does.
 
+With `--dry-run`, it doesn't trust a name given with its tap, e.g.
+`user/repo/formula`: it stops at a name it can't load with Homebrew's error,
+which says how to trust it.
+
 Pinned formulae and casks are reported and left out, and unknown names are
 reported at the end and make the command fail, all as `brew reinstall` does.
 Without the developer tools, `--build-from-source` stops it with Homebrew's

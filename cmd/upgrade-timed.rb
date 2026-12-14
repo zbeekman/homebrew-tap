@@ -215,7 +215,11 @@ module Homebrew
       def named_items
         return [] if args.named.empty?
 
-        Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
+        # As `brew upgrade` does. A dry run doesn't trust a name, so brew's
+        # error stops it at a name it can't load.
+        unless args.dry_run?
+          Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
+        end
         items = args.named.to_formulae_and_casks_and_unavailable(method: :resolve)
         items.grep(Formula) + items.grep(Cask::Cask)
       end

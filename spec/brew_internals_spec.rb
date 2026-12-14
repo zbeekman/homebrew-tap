@@ -21,10 +21,13 @@ require "open3"
 require "system_config"
 require "tab"
 require_relative "../cmd/install-timed"
+require_relative "../cmd/reinstall-timed"
+require_relative "../cmd/upgrade-timed"
 require_relative "../lib/timed/command"
 require_relative "../lib/timed/runner"
 require_relative "support/bottles"
 require_relative "support/casks"
+require_relative "support/taps"
 
 # Canaries: each pins a brew internal the `-timed` commands rely on, so a brew
 # change fails here instead of during a real upgrade. When one fails, first
@@ -34,6 +37,7 @@ require_relative "support/casks"
 RSpec.describe "brew internals", type: :system do
   include TimedBottleHelper
   include TimedCaskHelper
+  include TimedTapHelper
 
   # So the casks `TimedCaskHelper#stub_cask` puts on disk load by token, and
   # anything else as brew loads it.
@@ -1525,6 +1529,40 @@ RSpec.describe "brew internals", type: :system do
       command = install_command(%w[user/tap/foo bar], [])
       allow(command.args.named).to receive(:to_formulae_and_casks) { |**options| throw :loaded, steps << options }
       expect(catch(:loaded) { command.run }).to eq(["user/tap", { method: :bottle, warn: false }])
+    end
+
+    # `InstallTimed#run`, `UpgradeTimed#named_items` and `ReinstallTimed#run`,
+    # which neither install a tap nor trust a name with `--dry-run`.
+    it "neither installs a tap nor trusts a name with `--dry-run`, nor does `brew upgrade --dry-run`, as the " \
+       "`--dry-run` of `brew install-timed`, `brew upgrade-timed` and `brew reinstall-timed` doesn't, for a " \
+       "formula and a cask from a tap that isn't installed, and from one that isn't trusted" do
+      tap = Tap.fetch("user", "tap")
+      # Brew would clone the tap.
+      allow_any_instance_of(Tap).to receive(:install) { |installed| write_tap(installed) }
+      allow(Timed::Command).to receive(:auto_update)
+      allow(Timed::Runner).to receive(:stream).and_return(true)
+      allow(Homebrew::Install).to receive(:perform_preinstall_checks_once)
+      # RuboCop's project index only sees this tap, so it takes brew's
+      # `InstallCmd` and `UpgradeCmd` for typos of the tap's commands.
+      # rubocop:disable Lint/NameTypo
+      commands = { "install"         => Homebrew::Cmd::InstallCmd,
+                   "upgrade"         => Homebrew::Cmd::UpgradeCmd,
+                   "install-timed"   => Homebrew::Cmd::InstallTimed,
+                   "upgrade-timed"   => Homebrew::Cmd::UpgradeTimed,
+                   "reinstall-timed" => Homebrew::Cmd::ReinstallTimed }
+      # rubocop:enable Lint/NameTypo
+      runs = [false, true].product(%w[user/tap/foo user/tap/bar])
+      left = commands.to_h do |name, command|
+        # As in a real run, where brew's parser loads no named formula for
+        # the `brew install` or `brew upgrade` it is running.
+        allow(Homebrew).to receive(:running_command).and_return(name)
+        [name, runs.to_h do |tapped, item|
+          write_tap(tap) if tapped
+          [[tapped, item], tap_outcome(tap) { command.new(["--dry-run", item]).run }.first(2)]
+        end]
+      end
+      untouched = runs.to_h { |tapped, item| [[tapped, item], [tapped, {}]] }
+      expect(left).to eq(commands.transform_values { untouched })
     end
 
     # `InstallTimed#run`, which asks as brew does, by

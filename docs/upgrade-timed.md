@@ -37,6 +37,11 @@ dependencies or upgrade outdated dependents of the named formulae; otherwise,
 if there is anything to upgrade. Without a terminal it carries on without
 asking, as `brew upgrade` does.
 
+With `--dry-run`, it doesn't trust a name given with its tap, e.g.
+`user/repo/formula`: it stops at a name it can't load with Homebrew's error,
+which says how to trust it. In Homebrew 7.0.20 and older, the
+`brew upgrade --dry-run` it runs for the plan still trusts a name it can load.
+
 Formulae it won't upgrade (up to date, not installed, pinned, unknown,
 needing a newer version of a pinned dependency or with an unsatisfied
 requirement) are reported by `brew upgrade --dry-run`'s plan, and the

@@ -57,16 +57,20 @@ by speed, only by `--last`.
 It first auto-updates as `brew install` does, unless `$HOMEBREW_NO_AUTO_UPDATE`
 is set, and runs again from the start if that fetched anything. As
 `brew install` does, it then taps the tap of each name given with one, e.g.
-`user/repo/formula`. Then it does what `brew install` does before printing its
-plan, once for the whole run and mostly in the same order: it warns about
-`--ignore-dependencies`, has Homebrew check each named formula (with its
-messages about those it won't install), checks those it will (deprecated,
-disabled, `$HOMEBREW_FORBIDDEN_*`), runs Homebrew's preinstall checks, which
-can stop it, warns about `--cc` and fetches the bottle manifests of the
-formulae that will pour (but no bottles). Homebrew's search for outdated
-dependents, with its warning when `$HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK` is
-set, comes after the bottle manifests here, as planning needs to know which
-formulae will pour, where `brew install` runs it before them.
+`user/repo/formula`. With `--dry-run`, it neither taps a tap nor trusts a
+name: it stops at a name it can't load with Homebrew's error, which says how
+to tap or trust it. `brew install --dry-run` still taps and trusts in Homebrew
+7.0.20 and older releases. Then it does what `brew install` does before
+printing its plan, once for the whole run and mostly in the same order: it
+warns about `--ignore-dependencies`, has Homebrew check each named formula
+(with its messages about those it won't install), checks those it will
+(deprecated, disabled, `$HOMEBREW_FORBIDDEN_*`), runs Homebrew's preinstall
+checks, which can stop it, warns about `--cc` and fetches the bottle manifests
+of the formulae that will pour (but no bottles). Homebrew's search for
+outdated dependents, with its warning when
+`$HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK` is set, comes after the bottle
+manifests here, as planning needs to know which formulae will pour, where
+`brew install` runs it before them.
 
 It then prints what `brew install` would install, with the dependencies it
 would install or upgrade and the outdated dependents it would upgrade, as

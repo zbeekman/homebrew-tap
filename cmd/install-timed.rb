@@ -58,11 +58,14 @@ module Homebrew
         # As `brew install` does, which has disabled it.
         odisabled "`brew install --env`", "`env :std` in specific formula files" if args.env.present?
 
-        # As `brew install` does, even with `--dry-run`.
-        args.named.each do |name|
-          (Tap.with_formula_name(name) || Tap.with_cask_token(name))&.first&.ensure_installed!
+        # As `brew install` does. A dry run neither installs a tap nor trusts
+        # a name, so brew's error stops it at a name it can't load.
+        unless args.dry_run?
+          args.named.each do |name|
+            (Tap.with_formula_name(name) || Tap.with_cask_token(name))&.first&.ensure_installed!
+          end
+          Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
         end
-        Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
         # As `brew install` warns, with its text.
         if args.ignore_dependencies?
           opoo <<~EOS

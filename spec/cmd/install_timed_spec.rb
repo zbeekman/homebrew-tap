@@ -11,10 +11,12 @@ require_relative "../../cmd/install-timed"
 require_relative "../support/bottles"
 require_relative "../support/casks"
 require_relative "../support/llm"
+require_relative "../support/taps"
 
 RSpec.describe Homebrew::Cmd::InstallTimed do
   include TimedBottleHelper
   include TimedCaskHelper
+  include TimedTapHelper
 
   let(:database) { Pathname(ENV.fetch("HOMEBREW_USER_CONFIG_HOME"))/"build-log.json" }
   let(:receipt) { Pathname(__FILE__).dirname.parent/"fixtures/receipts/built.json" }
@@ -200,11 +202,34 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
       run_command("--dry-run", "cmake")
     end
 
-    it "installs the taps of the names it is given first, as `brew install` does" do
+    it "neither installs the tap of a name it is given nor trusts the name, and stops with brew's error, which " \
+       "says how to tap it; without `--dry-run`, does both first, as `brew install` does" do
       tap = Tap.fetch("user", "tap")
-      stub_formula("app", tap:)
-      expect(tap).to receive(:ensure_installed!)
-      run_command("--dry-run", "user/tap/app")
+      # Brew would clone the tap.
+      allow_any_instance_of(Tap).to receive(:install) { |installed| write_tap(installed) }
+      runs = [%w[--dry-run user/tap/foo], %w[--dry-run user/tap/bar], %w[--yes user/tap/foo], %w[--yes user/tap/bar]]
+      outcomes = runs.to_h { |argv| [argv, tap_outcome(tap) { run_command(*argv) }] }
+      expect(outcomes).to match(
+        %w[--dry-run user/tap/foo] => [false, {}, a_string_including("user/tap/foo", "brew tap user/tap")],
+        %w[--dry-run user/tap/bar] => [false, {}, a_string_including("user/tap/bar", "brew tap user/tap")],
+        %w[--yes user/tap/foo]     => [true, { "trustedformulae" => %w[user/tap/foo] }, nil],
+        %w[--yes user/tap/bar]     => [true, { "trustedcasks" => %w[user/tap/bar] }, nil],
+      )
+    end
+
+    it "trusts neither a formula nor a cask it is given from a tap that isn't trusted, and stops with brew's " \
+       "error, which says how to trust it; without `--dry-run`, trusts the cask first, as `brew install` does" do
+      tap = Tap.fetch("user", "tap")
+      runs = [%w[--dry-run user/tap/foo], %w[--dry-run user/tap/bar], %w[--yes user/tap/bar]]
+      outcomes = runs.to_h do |argv|
+        write_tap(tap)
+        [argv, tap_outcome(tap) { run_command(*argv) }]
+      end
+      expect(outcomes).to match(
+        %w[--dry-run user/tap/foo] => [true, {}, a_string_including("brew trust --formula user/tap/foo")],
+        %w[--dry-run user/tap/bar] => [true, {}, a_string_including("brew trust --cask user/tap/bar")],
+        %w[--yes user/tap/bar]     => [true, { "trustedcasks" => %w[user/tap/bar] }, nil],
+      )
     end
 
     it "loads the names as `brew install` does, without warnings about renamed or migrated formulae" do
