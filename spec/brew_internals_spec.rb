@@ -1630,14 +1630,24 @@ RSpec.describe "brew internals", type: :system do
   end
 
   describe "`Install.install_formula?`" do
-    # `InstallTimed#run`'s `Install.install_formula?` call.
-    it "is what `brew install` checks each named formula with, with the options `brew install-timed` gives it" do
-      argv = %w[--force --skip-link --overwrite --as-dependency foo]
-      given = [false, true].map do |timed|
-        command = install_command(argv, [plain_formula("foo")], timed:)
-        options_given(command, [[Homebrew::Install, :install_formula?]])
+    # `InstallTimed#run`'s `Install.install_formula?` call, and the
+    # `installed_on_request:` it gives it.
+    it "marks an installed formula as installed on request in `brew install` only where `brew install-timed` " \
+       "does, with no flag, `--as-dependency` and `--dry-run`" do
+      foo = plain_formula("foo")
+      receipt = installed_keg("foo", "1.0")/AbstractTab::FILENAME
+      runs = [[], %w[--as-dependency], %w[--dry-run]]
+      on_request = [false, true].to_h do |timed|
+        [timed, runs.to_h do |flags|
+          receipt.write(JSON.generate("installed_on_request" => false))
+          # The receipt brew read in the run before.
+          Tab.clear_cache
+          install_command([*flags, "foo"], [foo], timed:).run
+          [flags, JSON.parse(receipt.read)["installed_on_request"]]
+        end]
       end
-      expect(given.last).to eq(given.first)
+      # With no flag brew marks it, so the runs reach brew's marking.
+      expect([on_request[true], on_request.dig(false, [])]).to eq([on_request[false], true])
     end
 
     it "installs a missing formula, marks an installed one as installed on request, dropping keys brew doesn't " \

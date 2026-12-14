@@ -101,18 +101,20 @@ Homebrew notes the support tier of what it does (e.g. Tier 3 with `--cc`) and
 says so as it exits: each batch's `brew install` does, so the command doesn't
 say it again; with `--dry-run`, or with nothing to run, it does.
 
-Like `brew install`, even with `--dry-run`, Homebrew's check marks a named
-formula that is already installed as installed on request (not with
-`--as-dependency`), which rewrites its install receipt without the build
-times; the command then writes them back as they were, unless
-`--no-stamp-receipts` is given. A bottle file is loaded from that file, as
-`brew install` loads it, and passed on as its absolute path, as Homebrew runs
-from the home directory, so Homebrew installs that bottle, as `brew install`
-would. If the file is gone once the run is confirmed, the command stops before
-installing anything, rather than install the formula by name, which may pour
-another bottle. `--interactive` can't be used, as it needs a terminal: use
-`brew install --interactive` instead. Casks are installed too, before or after
-the batches: see [Casks](#casks).
+Like `brew install`, Homebrew's check marks a named formula that is already
+installed as installed on request (not with `--as-dependency`), which rewrites
+its install receipt without the build times; the command then writes them back
+as they were, unless `--no-stamp-receipts` is given. With `--dry-run`, it
+doesn't mark the formula, and leaves every install receipt as it was;
+`brew install --dry-run` still marks it in Homebrew 7.0.21 and older releases.
+A bottle file is loaded from that file, as `brew install` loads it, and passed
+on as its absolute path, as Homebrew runs from the home directory, so Homebrew
+installs that bottle, as `brew install` would. If the file is gone once the
+run is confirmed, the command stops before installing anything, rather than
+install the formula by name, which may pour another bottle. `--interactive`
+can't be used, as it needs a terminal: use `brew install --interactive`
+instead. Casks are installed too, before or after the batches: see
+[Casks](#casks).
 
 `brew install-timed` is a command in this tap. Trust it once with
 `brew trust --command zbeekman/tap/install-timed`, or trust the whole tap. See

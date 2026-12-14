@@ -112,9 +112,12 @@ module Homebrew
         # Brew's own check of each named formula, as `brew install` makes it:
         # it says why it won't install one, stops at some (e.g. a HEAD-only
         # formula without `--HEAD`), and marks an installed one as installed on
-        # request unless `--as-dependency`, even with `--dry-run`. That rewrites
-        # its receipt without the build times, which are put back as they were
-        # unless receipts are left alone.
+        # request unless `--as-dependency` or `--dry-run`. Marking rewrites the
+        # receipt without the build times, which are put back as they were
+        # unless receipts are left alone. `brew install --dry-run` gives the
+        # check `dry_run:` to skip the marking. The oldest Homebrew this
+        # command supports doesn't take that option, so a dry run turns off
+        # `installed_on_request:` instead, which skips the same step.
         build_times = if args.no_stamp_receipts?
           {}
         else
@@ -126,7 +129,7 @@ module Homebrew
                                               only_dependencies: args.only_dependencies?, force: args.force?,
                                               quiet: args.quiet?, skip_link: args.skip_link?,
                                               overwrite: args.overwrite?,
-                                              installed_on_request: !args.as_dependency?)
+                                              installed_on_request: !args.as_dependency? && !args.dry_run?)
           end
         rescue ArgumentError => e
           # Brew before 7.0.13 has no `installed_on_request:` here.

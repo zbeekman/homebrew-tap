@@ -656,22 +656,27 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
 
   describe "build times brew drops from receipts" do
     it "puts back the build times brew drops when it marks an installed formula as installed on request, " \
-       "as they were, and stamps no other receipt", :aggregate_failures do
+       "as they were, and stamps no other receipt; with `--dry-run`, brew marks none, and the receipts stay " \
+       "as they were", :aggregate_failures do
       stamped = {}
       names = %w[cmake gcc]
       [%w[--dry-run], %w[--yes]].each do |flags|
         stub_formula("cmake", "2.0", on_request: false, build_times:)
         stub_formula("gcc", "2.0", on_request: false)
+        files = names.to_h { |name| [name, HOMEBREW_CELLAR/name/"2.0/INSTALL_RECEIPT.json"] }
+        written = files.transform_values(&:read)
         run_command(*flags, *names)
-        stamped[flags] = names.to_h do |name|
-          [name, JSON.parse((HOMEBREW_CELLAR/name/"2.0/INSTALL_RECEIPT.json").read)
-                     .slice("installed_on_request", "build_times")]
+        stamped[flags] = files.to_h do |name, file|
+          next [name, :unchanged] if file.read == written[name]
+
+          [name, JSON.parse(file.read).slice("installed_on_request", "build_times")]
         end
         names.each { |name| remove_keg(name) }
       end
+      unchanged = { "cmake" => :unchanged, "gcc" => :unchanged }
       after = { "cmake" => { "installed_on_request" => true, "build_times" => build_times },
                 "gcc"   => { "installed_on_request" => true } }
-      expect([stamped, brew_calls]).to eq([{ %w[--dry-run] => after, %w[--yes] => after }, []])
+      expect([stamped, brew_calls]).to eq([{ %w[--dry-run] => unchanged, %w[--yes] => after }, []])
     end
 
     it "leaves an installed formula installed as a dependency with `--as-dependency`, as brew does" do
