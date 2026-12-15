@@ -88,8 +88,9 @@ brew build-times stats                        # the times estimates come from
 
 - They ask for confirmation once for the whole run, by the rules of the
   command they wrap, and, as it does, before they trust a formula or cask
-  named with its tap; `--yes` skips both, and without a terminal they carry on
-  unasked, as Homebrew does, so they can run unattended.
+  named with its tap, if it isn't trusted yet; `--yes` skips both, and without
+  a terminal they carry on unasked, as Homebrew does, so they can run
+  unattended.
 - Each formula's times go in `build-log.json` in `$HOMEBREW_USER_CONFIG_HOME`,
   shown by `brew build-times`, and in its install receipt under
   `build_times`, unless `--no-stamp-receipts` is given or

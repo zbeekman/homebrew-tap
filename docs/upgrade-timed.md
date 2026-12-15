@@ -24,7 +24,8 @@ estimated from its earlier pours only, and one that will build from source from
 its earlier source builds only, as `brew build-times stats` shows them.
 
 As `brew upgrade` does, it first trusts, one at a time, each formula or cask
-given with its tap, e.g. `user/repo/formula`, if that tap isn't trusted. In a
+given with its tap, e.g. `user/repo/formula`, unless Homebrew trusts its tap
+implicitly: an official Homebrew tap with its default remote or none. In a
 terminal, it asks Homebrew's question about the trust change before each name
 it doesn't already trust, unless `--yes` is given. On `n`, it stops before it
 trusts that name; the names it trusted before stay trusted, as with
