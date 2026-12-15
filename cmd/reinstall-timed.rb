@@ -42,7 +42,12 @@ module Homebrew
 
         estimator = Timed::Command.estimator(args.estimator)
         llm = Timed::Command.llm_settings(args)
-        Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
+        # As `brew reinstall` does. A dry run doesn't trust a name, as those of
+        # `brew install` and `brew upgrade` don't, so brew's error stops it at
+        # a name it can't load.
+        unless args.dry_run?
+          Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
+        end
         items = args.named.to_formulae_and_casks_and_unavailable(method: :resolve)
         named = items.grep(Formula)
         # Where `brew reinstall` stops before doing anything, even with only

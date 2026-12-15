@@ -57,16 +57,20 @@ by speed, only by `--last`.
 It first auto-updates as `brew install` does, unless `$HOMEBREW_NO_AUTO_UPDATE`
 is set, and runs again from the start if that fetched anything. As
 `brew install` does, it then taps the tap of each name given with one, e.g.
-`user/repo/formula`. Then it does what `brew install` does before printing its
-plan, once for the whole run and mostly in the same order: it warns about
-`--ignore-dependencies`, has Homebrew check each named formula (with its
-messages about those it won't install), checks those it will (deprecated,
-disabled, `$HOMEBREW_FORBIDDEN_*`), runs Homebrew's preinstall checks, which
-can stop it, warns about `--cc` and fetches the bottle manifests of the
-formulae that will pour (but no bottles). Homebrew's search for outdated
-dependents, with its warning when `$HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK` is
-set, comes after the bottle manifests here, as planning needs to know which
-formulae will pour, where `brew install` runs it before them.
+`user/repo/formula`. With `--dry-run`, it neither taps a tap nor trusts a
+name: it stops at a name it can't load with Homebrew's error, which says how
+to tap or trust it. `brew install --dry-run` still taps and trusts in Homebrew
+7.0.20 and older releases. Then it does what `brew install` does before
+printing its plan, once for the whole run and mostly in the same order: it
+warns about `--ignore-dependencies`, has Homebrew check each named formula
+(with its messages about those it won't install), checks those it will
+(deprecated, disabled, `$HOMEBREW_FORBIDDEN_*`), runs Homebrew's preinstall
+checks, which can stop it, warns about `--cc` and fetches the bottle manifests
+of the formulae that will pour (but no bottles). Homebrew's search for
+outdated dependents, with its warning when
+`$HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK` is set, comes after the bottle
+manifests here, as planning needs to know which formulae will pour, where
+`brew install` runs it before them.
 
 It then prints what `brew install` would install, with the dependencies it
 would install or upgrade and the outdated dependents it would upgrade, as
@@ -101,18 +105,20 @@ Homebrew notes the support tier of what it does (e.g. Tier 3 with `--cc`) and
 says so as it exits: each batch's `brew install` does, so the command doesn't
 say it again; with `--dry-run`, or with nothing to run, it does.
 
-Like `brew install`, even with `--dry-run`, Homebrew's check marks a named
-formula that is already installed as installed on request (not with
-`--as-dependency`), which rewrites its install receipt without the build
-times; the command then writes them back as they were, unless
-`--no-stamp-receipts` is given. A bottle file is loaded from that file, as
-`brew install` loads it, and passed on as its absolute path, as Homebrew runs
-from the home directory, so Homebrew installs that bottle, as `brew install`
-would. If the file is gone once the run is confirmed, the command stops before
-installing anything, rather than install the formula by name, which may pour
-another bottle. `--interactive` can't be used, as it needs a terminal: use
-`brew install --interactive` instead. Casks are installed too, before or after
-the batches: see [Casks](#casks).
+Like `brew install`, Homebrew's check marks a named formula that is already
+installed as installed on request (not with `--as-dependency`), which rewrites
+its install receipt without the build times; the command then writes them back
+as they were, unless `--no-stamp-receipts` is given. With `--dry-run`, it
+doesn't mark the formula, and leaves every install receipt as it was;
+`brew install --dry-run` still marks it in Homebrew 7.0.21 and older releases.
+A bottle file is loaded from that file, as `brew install` loads it, and passed
+on as its absolute path, as Homebrew runs from the home directory, so Homebrew
+installs that bottle, as `brew install` would. If the file is gone once the
+run is confirmed, the command stops before installing anything, rather than
+install the formula by name, which may pour another bottle. `--interactive`
+can't be used, as it needs a terminal: use `brew install --interactive`
+instead. Casks are installed too, before or after the batches: see
+[Casks](#casks).
 
 `brew install-timed` is a command in this tap. Trust it once with
 `brew trust --command zbeekman/tap/install-timed`, or trust the whole tap. See

@@ -11,10 +11,12 @@ require_relative "../../cmd/install-timed"
 require_relative "../support/bottles"
 require_relative "../support/casks"
 require_relative "../support/llm"
+require_relative "../support/taps"
 
 RSpec.describe Homebrew::Cmd::InstallTimed do
   include TimedBottleHelper
   include TimedCaskHelper
+  include TimedTapHelper
 
   let(:database) { Pathname(ENV.fetch("HOMEBREW_USER_CONFIG_HOME"))/"build-log.json" }
   let(:receipt) { Pathname(__FILE__).dirname.parent/"fixtures/receipts/built.json" }
@@ -200,11 +202,34 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
       run_command("--dry-run", "cmake")
     end
 
-    it "installs the taps of the names it is given first, as `brew install` does" do
+    it "neither installs the tap of a name it is given nor trusts the name, and stops with brew's error, which " \
+       "says how to tap it; without `--dry-run`, does both first, as `brew install` does" do
       tap = Tap.fetch("user", "tap")
-      stub_formula("app", tap:)
-      expect(tap).to receive(:ensure_installed!)
-      run_command("--dry-run", "user/tap/app")
+      # Brew would clone the tap.
+      allow_any_instance_of(Tap).to receive(:install) { |installed| write_tap(installed) }
+      runs = [%w[--dry-run user/tap/foo], %w[--dry-run user/tap/bar], %w[--yes user/tap/foo], %w[--yes user/tap/bar]]
+      outcomes = runs.to_h { |argv| [argv, tap_outcome(tap) { run_command(*argv) }] }
+      expect(outcomes).to match(
+        %w[--dry-run user/tap/foo] => [false, {}, a_string_including("user/tap/foo", "brew tap user/tap")],
+        %w[--dry-run user/tap/bar] => [false, {}, a_string_including("user/tap/bar", "brew tap user/tap")],
+        %w[--yes user/tap/foo]     => [true, { "trustedformulae" => %w[user/tap/foo] }, nil],
+        %w[--yes user/tap/bar]     => [true, { "trustedcasks" => %w[user/tap/bar] }, nil],
+      )
+    end
+
+    it "trusts neither a formula nor a cask it is given from a tap that isn't trusted, and stops with brew's " \
+       "error, which says how to trust it; without `--dry-run`, trusts the cask first, as `brew install` does" do
+      tap = Tap.fetch("user", "tap")
+      runs = [%w[--dry-run user/tap/foo], %w[--dry-run user/tap/bar], %w[--yes user/tap/bar]]
+      outcomes = runs.to_h do |argv|
+        write_tap(tap)
+        [argv, tap_outcome(tap) { run_command(*argv) }]
+      end
+      expect(outcomes).to match(
+        %w[--dry-run user/tap/foo] => [true, {}, a_string_including("brew trust --formula user/tap/foo")],
+        %w[--dry-run user/tap/bar] => [true, {}, a_string_including("brew trust --cask user/tap/bar")],
+        %w[--yes user/tap/bar]     => [true, { "trustedcasks" => %w[user/tap/bar] }, nil],
+      )
     end
 
     it "loads the names as `brew install` does, without warnings about renamed or migrated formulae" do
@@ -656,22 +681,27 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
 
   describe "build times brew drops from receipts" do
     it "puts back the build times brew drops when it marks an installed formula as installed on request, " \
-       "as they were, and stamps no other receipt", :aggregate_failures do
+       "as they were, and stamps no other receipt; with `--dry-run`, brew marks none, and the receipts stay " \
+       "as they were", :aggregate_failures do
       stamped = {}
       names = %w[cmake gcc]
       [%w[--dry-run], %w[--yes]].each do |flags|
         stub_formula("cmake", "2.0", on_request: false, build_times:)
         stub_formula("gcc", "2.0", on_request: false)
+        files = names.to_h { |name| [name, HOMEBREW_CELLAR/name/"2.0/INSTALL_RECEIPT.json"] }
+        written = files.transform_values(&:read)
         run_command(*flags, *names)
-        stamped[flags] = names.to_h do |name|
-          [name, JSON.parse((HOMEBREW_CELLAR/name/"2.0/INSTALL_RECEIPT.json").read)
-                     .slice("installed_on_request", "build_times")]
+        stamped[flags] = files.to_h do |name, file|
+          next [name, :unchanged] if file.read == written[name]
+
+          [name, JSON.parse(file.read).slice("installed_on_request", "build_times")]
         end
         names.each { |name| remove_keg(name) }
       end
+      unchanged = { "cmake" => :unchanged, "gcc" => :unchanged }
       after = { "cmake" => { "installed_on_request" => true, "build_times" => build_times },
                 "gcc"   => { "installed_on_request" => true } }
-      expect([stamped, brew_calls]).to eq([{ %w[--dry-run] => after, %w[--yes] => after }, []])
+      expect([stamped, brew_calls]).to eq([{ %w[--dry-run] => unchanged, %w[--yes] => after }, []])
     end
 
     it "leaves an installed formula installed as a dependency with `--as-dependency`, as brew does" do

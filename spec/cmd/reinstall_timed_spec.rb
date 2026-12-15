@@ -11,10 +11,12 @@ require_relative "../../cmd/reinstall-timed"
 require_relative "../support/bottles"
 require_relative "../support/casks"
 require_relative "../support/llm"
+require_relative "../support/taps"
 
 RSpec.describe Homebrew::Cmd::ReinstallTimed do
   include TimedBottleHelper
   include TimedCaskHelper
+  include TimedTapHelper
 
   let(:database) { Pathname(ENV.fetch("HOMEBREW_USER_CONFIG_HOME"))/"build-log.json" }
   let(:receipt) { Pathname(__FILE__).dirname.parent/"fixtures/receipts/built.json" }
@@ -170,6 +172,21 @@ RSpec.describe Homebrew::Cmd::ReinstallTimed do
       stub_formula("cmake")
       expect(Timed::Command).not_to receive(:auto_update)
       run_command("--dry-run", "cmake")
+    end
+
+    it "trusts neither a formula nor a cask it is given from a tap that isn't trusted, and stops with brew's " \
+       "error, which says how to trust it; without `--dry-run`, trusts the cask first, as `brew reinstall` does" do
+      tap = Tap.fetch("user", "tap")
+      runs = [%w[--dry-run user/tap/foo], %w[--dry-run user/tap/bar], %w[--yes user/tap/bar]]
+      outcomes = runs.to_h do |argv|
+        write_tap(tap)
+        [argv, tap_outcome(tap) { run_command(*argv) }]
+      end
+      expect(outcomes).to match(
+        %w[--dry-run user/tap/foo] => [true, {}, a_string_including("brew trust --formula user/tap/foo")],
+        %w[--dry-run user/tap/bar] => [true, {}, a_string_including("brew trust --cask user/tap/bar")],
+        %w[--yes user/tap/bar]     => [true, { "trustedcasks" => %w[user/tap/bar] }, nil],
+      )
     end
 
     it "prints what `brew reinstall` would reinstall, as it prints it before asking, then the batches" do
