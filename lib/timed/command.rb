@@ -43,6 +43,44 @@ module Timed
       block
     end
 
+    # The oldest Homebrew whose parser skips a formula it may not load when
+    # it ignores invalid options, and whose `Trust.trust_fully_qualified_items!`
+    # takes `ask:`, as `trust_named` needs.
+    MINIMUM_HOMEBREW = "7.0.21"
+
+    # Trusts each formula and cask `argv` names with its tap, before `command`
+    # (a `-timed` command) parses `argv`: brew's parser loads each named
+    # formula to read its options, and refuses one from a tap that isn't
+    # trusted. As the wrapped command does, it asks first in a terminal unless
+    # `--no-ask`, exits on `n`, and trusts nothing with `--dry-run`. With
+    # `install_taps`, it first installs the tap of each name, as `brew install`
+    # does. Stops on a Homebrew older than `MINIMUM_HOMEBREW`.
+    sig {
+      params(command: T.class_of(Homebrew::AbstractCommand), argv: T::Array[String], install_taps: T::Boolean).void
+    }
+    def self.trust_named(command, argv, install_taps: false)
+      if Version.new(HOMEBREW_VERSION) < MINIMUM_HOMEBREW
+        raise <<~EOS.chomp
+          `brew #{command.command_name}` needs Homebrew #{MINIMUM_HOMEBREW} or newer; this is #{HOMEBREW_VERSION}.
+          Run `brew update`, then run this command again.
+        EOS
+      end
+
+      # Brew's parser gives no named arguments when it ignores invalid
+      # options, only the arguments that aren't its own options.
+      args = command.parser.parse(argv, ignore_invalid_options: true)
+      # `Homebrew::CLI::Args` only gets these methods when a command parses
+      # its flags, so Sorbet can't see them on it.
+      # rubocop:disable Style/SendWithLiteralMethodName
+      return if args.public_send(:dry_run?)
+
+      names = args.remaining.reject { |arg| arg.start_with?("-") }
+      names.each { |name| Tap.with_formula_name(name)&.first&.ensure_installed! } if install_taps
+      Homebrew::Trust.trust_fully_qualified_items!(names, type: args.only_formula_or_cask,
+                                                          ask:  !args.public_send(:no_ask?))
+      # rubocop:enable Style/SendWithLiteralMethodName
+    end
+
     # The flags every `-timed` command adds to the wrapped command's, and
     # `--last` unless not `last`. Those that plan formulae conflict with
     # `--cask`.

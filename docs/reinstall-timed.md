@@ -19,6 +19,14 @@ The estimates come from the log shown by
 estimated from its earlier pours only, and one that will build from source from
 its earlier source builds only, as `brew build-times stats` shows them.
 
+As `brew reinstall` does, it first trusts, one at a time, each formula or cask
+given with its tap, e.g. `user/repo/formula`, if that tap isn't trusted. In a
+terminal, it asks Homebrew's question about the trust change before each name
+it doesn't already trust, unless `--yes` is given. On `n`, it stops before it
+trusts that name; the names it trusted before stay trusted, as with
+`brew reinstall`. With `--dry-run`, it doesn't trust a name: it stops at a
+name it can't load with Homebrew's error, which says how to trust it.
+
 Unlike `brew install` and `brew upgrade`, `brew reinstall` doesn't auto-update
 first, and neither does `brew reinstall-timed`. It prints what
 `brew reinstall` would reinstall, with the dependencies it would install or
@@ -33,10 +41,6 @@ named is pinned) but would upgrade outdated dependents of the named formulae,
 which `brew reinstall` then upgrades without asking. Without a terminal it
 carries on without asking, as `brew reinstall` does.
 
-With `--dry-run`, it doesn't trust a name given with its tap, e.g.
-`user/repo/formula`: it stops at a name it can't load with Homebrew's error,
-which says how to trust it.
-
 Pinned formulae and casks are reported and left out, and unknown names are
 reported at the end and make the command fail, all as `brew reinstall` does.
 Without the developer tools, `--build-from-source` stops it with Homebrew's
@@ -47,7 +51,9 @@ after the formulae: see [Casks](#casks).
 
 `brew reinstall-timed` is a command in this tap. Trust it once with
 `brew trust --command zbeekman/tap/reinstall-timed`, or trust the whole tap.
-See [Tap Trust](https://docs.brew.sh/Tap-Trust).
+See [Tap Trust](https://docs.brew.sh/Tap-Trust). It needs Homebrew 7.0.21 or
+newer: on an older one, it stops before it does anything and says to run
+`brew update`.
 
 ## Running
 

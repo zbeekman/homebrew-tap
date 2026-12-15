@@ -168,14 +168,19 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
                                     "use `brew install --interactive` instead.")
     end
 
-    it "stops before running anything on a Homebrew too old to install as brew now does, saying to update it",
-       :aggregate_failures do
-      stub_formula("cmake")
-      allow(Homebrew::Install).to receive(:install_formula?)
-        .and_raise(ArgumentError, "unknown keyword: :installed_on_request")
-      expect { run_command("--yes", "cmake") }
-        .to raise_error(RuntimeError, /needs Homebrew 7\.0\.13 or newer.*\n.*Run `brew update`/)
-      expect(brew_calls).to eq([])
+    it "stops before it does anything on a Homebrew older than 7.0.21, saying to update it" do
+      stub_const("HOMEBREW_VERSION", "7.0.20")
+      tap = Tap.fetch("user", "tap")
+      write_tap(tap)
+      error = T.let(nil, T.nilable(String))
+      outcome = tap_outcome(tap) do
+        run_command("--yes", "user/tap/bar")
+      rescue RuntimeError => e
+        error = e.message
+      end
+      expect([outcome, error, brew_calls])
+        .to eq([[true, {}, nil], "`brew install-timed` needs Homebrew 7.0.21 or newer; this is 7.0.20.\n" \
+                                 "Run `brew update`, then run this command again.", []])
     end
 
     it "fails on unknown `--last`, `--exclude` and `--guess` names, naming the flag, before running anything",
@@ -192,6 +197,31 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
         [flag, "Invalid usage: `#{flag[/--\w+/]}`: No available formula with the name \"nope\"."]
       end)
       expect(brew_calls).to eq([])
+    end
+  end
+
+  describe "trust" do
+    it "asks brew's question in a terminal, as `brew install` does, before it trusts a formula or a cask it is " \
+       "given from a tap that isn't trusted, and stops on `n`; with `--yes`, trusts and installs it unasked" do
+      tap = Tap.fetch("user", "tap")
+      runs = [%w[user/tap/foo], %w[user/tap/bar], %w[--yes user/tap/foo], %w[--yes user/tap/bar]]
+      outcomes = runs.to_h do |argv|
+        write_tap(tap)
+        brew_calls.clear
+        asked = T.let(nil, T.nilable(T::Boolean))
+        exited = T.let(nil, T.nilable(T::Boolean))
+        outcome = tap_outcome(tap) do
+          printed, exited = answering_no { run_command(*argv) }
+          asked = printed.include?("Do you want to proceed with the trust change?")
+        end
+        [argv, [*outcome, asked, exited, brew_calls.flatten.include?(argv.last)]]
+      end
+      expect(outcomes).to eq(
+        %w[user/tap/foo]       => [true, {}, nil, true, true, false],
+        %w[user/tap/bar]       => [true, {}, nil, true, true, false],
+        %w[--yes user/tap/foo] => [true, { "trustedformulae" => %w[user/tap/foo] }, nil, false, false, true],
+        %w[--yes user/tap/bar] => [true, { "trustedcasks" => %w[user/tap/bar] }, nil, false, false, true],
+      )
     end
   end
 

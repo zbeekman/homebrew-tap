@@ -1,6 +1,8 @@
 # typed: true
 # frozen_string_literal: true
 
+require "ask"
+require "stringio"
 require "tap"
 require "trust"
 require_relative "casks"
@@ -53,5 +55,25 @@ module TimedTapHelper
     FileUtils.rm_rf [tap.path.parent, Homebrew::Trust.trust_file]
     tap.clear_cache
     Formulary.clear_cache
+  end
+
+  # What a run of the block prints and whether it exits, in a terminal that
+  # answers `n` to each of brew's questions, on which brew exits.
+  sig { params(_block: T.proc.void).returns([String, T::Boolean]) }
+  def answering_no(&_block)
+    allow(Homebrew::Ask).to receive(:interactive?).and_return(true)
+    allow($stdin).to receive(:getch).and_return("n")
+    printed = StringIO.new
+    stdout = $stdout
+    $stdout = printed
+    exited = begin
+      yield
+      false
+    rescue SystemExit
+      true
+    end
+    [printed.string, exited]
+  ensure
+    $stdout = stdout if stdout
   end
 end

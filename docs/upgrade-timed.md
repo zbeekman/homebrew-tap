@@ -23,24 +23,27 @@ The estimates come from the log shown by
 estimated from its earlier pours only, and one that will build from source from
 its earlier source builds only, as `brew build-times stats` shows them.
 
-It first auto-updates as `brew upgrade` does, unless `$HOMEBREW_NO_AUTO_UPDATE`
-is set, and runs again from the start if that fetched anything. Then it prints
-the plan from `brew upgrade --dry-run`, with the same options and named
-arguments, and the batches with their estimates, followed by the outdated
-dependents it upgrades after them (see Running), then asks for confirmation
-once for the whole run under `brew upgrade`'s rules: with named arguments, only
-if the batches or the casks it would upgrade include any other than the names
-as given (so a new alias target, an alias or a name not given exactly as the
-formula's or cask's full name, e.g. a core formula with its tap or another
-tap's formula without it, counts as another), or Homebrew would install
-dependencies or upgrade outdated dependents of the named formulae; otherwise,
-if there is anything to upgrade. Without a terminal it carries on without
-asking, as `brew upgrade` does.
-
-With `--dry-run`, it doesn't trust a name given with its tap, e.g.
-`user/repo/formula`: it stops at a name it can't load with Homebrew's error,
-which says how to trust it. In Homebrew 7.0.20 and older, the
-`brew upgrade --dry-run` it runs for the plan still trusts a name it can load.
+As `brew upgrade` does, it first trusts, one at a time, each formula or cask
+given with its tap, e.g. `user/repo/formula`, if that tap isn't trusted. In a
+terminal, it asks Homebrew's question about the trust change before each name
+it doesn't already trust, unless `--yes` is given. On `n`, it stops before it
+trusts that name; the names it trusted before stay trusted, as with
+`brew upgrade`. With `--dry-run`, it doesn't trust a name: it stops at a name
+it can't load with Homebrew's error, which says how to trust it. It then
+auto-updates as `brew upgrade` does, unless `$HOMEBREW_NO_AUTO_UPDATE` is set,
+and runs again from the start if that fetched anything; `brew upgrade`
+auto-updates before it trusts. Then it prints the plan from
+`brew upgrade --dry-run`, with the same options and named arguments, and the
+batches with their estimates, followed by the outdated dependents it upgrades
+after them (see Running), then asks for confirmation once for the whole run
+under `brew upgrade`'s rules: with named arguments, only if the batches or the
+casks it would upgrade include any other than the names as given (so a new
+alias target, an alias or a name not given exactly as the formula's or cask's
+full name, e.g. a core formula with its tap or another tap's formula without
+it, counts as another), or Homebrew would install dependencies or upgrade
+outdated dependents of the named formulae; otherwise, if there is anything to
+upgrade. Without a terminal it carries on without asking, as `brew upgrade`
+does.
 
 Formulae it won't upgrade (up to date, not installed, pinned, unknown,
 needing a newer version of a pinned dependency or with an unsatisfied
@@ -59,7 +62,9 @@ batches: see [Casks](#casks).
 
 `brew upgrade-timed` is a command in this tap. Trust it once with
 `brew trust --command zbeekman/tap/upgrade-timed`, or trust the whole tap. See
-[Tap Trust](https://docs.brew.sh/Tap-Trust).
+[Tap Trust](https://docs.brew.sh/Tap-Trust). It needs Homebrew 7.0.21 or
+newer: on an older one, it stops before it does anything and says to run
+`brew update`.
 
 ## Running
 
