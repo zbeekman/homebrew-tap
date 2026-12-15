@@ -223,6 +223,46 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
         %w[--yes user/tap/bar] => [true, { "trustedcasks" => %w[user/tap/bar] }, nil, false, false, true],
       )
     end
+
+    it "neither taps nor trusts the value of a formula's option, as `brew install` doesn't, before or after the " \
+       "formula; so stops with brew's error on a name right after an option it doesn't know" do
+      tap = Tap.fetch("user", "tap")
+      other = Tap.fetch("other", "tap")
+      # Brew would clone the tap.
+      allow_any_instance_of(Tap).to receive(:install) { |installed| write_tap(installed) }
+      runs = [%w[--yes user/tap/foo --with-config other/tap/bar], %w[--yes --with-config other/tap/bar user/tap/foo],
+              %w[--yes --with-config=other/tap/bar user/tap/foo], %w[--yes --with-debug -- user/tap/foo],
+              %w[--yes -- --with-debug user/tap/foo], %w[--yes --with-debug user/tap/foo]]
+      outcomes = runs.to_h do |argv|
+        write_tap(tap, foo_options: %w[with-config= with-debug])
+        outcome = T.let(nil, T.nilable([T::Boolean, T::Hash[String, T::Array[String]], T.nilable(String)]))
+        unavailable = T.let(nil, T.nilable(String))
+        other_tapped, = tap_outcome(other) do
+          outcome = tap_outcome(tap) do
+            run_command(*argv)
+          rescue FormulaUnavailableError => e
+            unavailable = e.message
+          end
+        end
+        # A `foo` the run installs would come from another tap for the next.
+        FileUtils.rm_rf [HOMEBREW_CELLAR/"foo", HOMEBREW_PREFIX/"opt/foo"]
+        [argv, [other_tapped, outcome, unavailable]]
+      end
+      trusted_foo = [true, { "trustedformulae" => %w[user/tap/foo] }, nil]
+      expect(outcomes).to match(
+        %w[--yes user/tap/foo --with-config other/tap/bar] => [false, trusted_foo, nil],
+        %w[--yes --with-config other/tap/bar user/tap/foo] => [false, trusted_foo, nil],
+        %w[--yes --with-config=other/tap/bar user/tap/foo] => [false, trusted_foo, nil],
+        %w[--yes --with-debug -- user/tap/foo]             => [false, trusted_foo, nil],
+        # As in `brew install`, `--with-debug` after `--` is a name too.
+        %w[--yes -- --with-debug user/tap/foo]             => [false, trusted_foo, a_string_including(
+          'No available formula with the name "--with-debug"',
+        )],
+        %w[--yes --with-debug user/tap/foo]                => [false, [true, {}, a_string_including(
+          "brew trust --formula user/tap/foo",
+        )], nil],
+      )
+    end
   end
 
   describe "--dry-run" do
