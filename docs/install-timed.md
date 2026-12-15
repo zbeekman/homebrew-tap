@@ -55,13 +55,14 @@ are ordered dependencies first, then by name, and are never split into batches
 by speed, only by `--last`.
 
 As `brew install` does, it first taps the tap of each name given with one,
-e.g. `user/repo/formula`, then trusts each formula or cask so named whose tap
-isn't trusted, one at a time. In a terminal, it asks Homebrew's question about
-the trust change before each name it doesn't already trust, unless `--yes` is
-given. On `n`, it stops before it trusts that name; the taps stay installed,
-and the names it trusted before stay trusted, as with `brew install`. With
-`--dry-run`, it neither taps a tap nor trusts a name: it stops at a name it
-can't load with Homebrew's error, which says how to tap or trust it. It then
+e.g. `user/repo/formula`, then trusts each formula or cask so named, one at a
+time, unless Homebrew trusts its tap implicitly: an official Homebrew tap with
+its default remote or none. In a terminal, it asks Homebrew's question
+about the trust change before each name it doesn't already trust, unless
+`--yes` is given. On `n`, it stops before it trusts that name; the taps stay
+installed, and the names it trusted before stay trusted, as with `brew install`.
+With `--dry-run`, it neither taps a tap nor trusts a name: it stops at a name
+it can't load with Homebrew's error, which says how to tap or trust it. It then
 auto-updates as `brew install` does, unless `$HOMEBREW_NO_AUTO_UPDATE` is set,
 and runs again from the start if that fetched anything; `brew install`
 auto-updates before it taps or trusts. Then it does what `brew install` does
