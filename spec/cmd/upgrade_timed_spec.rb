@@ -249,6 +249,35 @@ RSpec.describe Homebrew::Cmd::UpgradeTimed do
         %w[--yes user/tap/bar] => [true, { "trustedcasks" => %w[user/tap/bar] }, nil, false, false],
       )
     end
+
+    it "doesn't trust the value of a formula's option, as `brew upgrade` doesn't, before or after the formula; so " \
+       "stops with brew's error on a name right after an option it doesn't know" do
+      tap = Tap.fetch("user", "tap")
+      other = Tap.fetch("other", "tap")
+      runs = [%w[--yes user/tap/foo --with-config other/tap/bar], %w[--yes --with-config other/tap/bar user/tap/foo],
+              %w[--yes --with-config=other/tap/bar user/tap/foo], %w[--yes --with-debug -- user/tap/foo],
+              %w[--yes -- --with-debug user/tap/foo], %w[--yes --with-debug user/tap/foo]]
+      outcomes = runs.to_h do |argv|
+        write_tap(tap, foo_options: %w[with-config= with-debug])
+        write_tap(other)
+        outcome = T.let(nil, T.nilable([T::Boolean, T::Hash[String, T::Array[String]], T.nilable(String)]))
+        tap_outcome(other) { outcome = tap_outcome(tap) { run_command(*argv) } }
+        # A `foo` the run installs would come from another tap for the next.
+        FileUtils.rm_rf [HOMEBREW_CELLAR/"foo", HOMEBREW_PREFIX/"opt/foo"]
+        [argv, outcome]
+      end
+      trusted_foo = [true, { "trustedformulae" => %w[user/tap/foo] }, nil]
+      expect(outcomes).to match(
+        %w[--yes user/tap/foo --with-config other/tap/bar] => trusted_foo,
+        %w[--yes --with-config other/tap/bar user/tap/foo] => trusted_foo,
+        %w[--yes --with-config=other/tap/bar user/tap/foo] => trusted_foo,
+        %w[--yes --with-debug -- user/tap/foo]             => trusted_foo,
+        %w[--yes -- --with-debug user/tap/foo]             => trusted_foo,
+        %w[--yes --with-debug user/tap/foo]                => [true, {}, a_string_including(
+          "brew trust --formula user/tap/foo",
+        )],
+      )
+    end
   end
 
   describe "--dry-run" do

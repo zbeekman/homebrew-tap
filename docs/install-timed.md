@@ -61,6 +61,12 @@ its default remote or none. In a terminal, it asks Homebrew's question
 about the trust change before each name it doesn't already trust, unless
 `--yes` is given. On `n`, it stops before it trusts that name; the taps stay
 installed, and the names it trusted before stay trusted, as with `brew install`.
+It neither taps nor trusts a name right after an option that isn't its own,
+such as a formula's option, given without `=`: the name may be that option's
+value. Unless that name is already trusted, it then stops with Homebrew's
+error; `brew install` stops there too if the name's tap isn't installed, and
+goes on otherwise. Give such an option after the names, or its value after
+`=`, to avoid this.
 With `--dry-run`, it neither taps a tap nor trusts a name: it stops at a name
 it can't load with Homebrew's error, which says how to tap or trust it. It then
 auto-updates as `brew install` does, unless `$HOMEBREW_NO_AUTO_UPDATE` is set,

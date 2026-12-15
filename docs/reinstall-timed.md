@@ -26,7 +26,13 @@ terminal, it asks Homebrew's question about the trust change before each name
 it doesn't already trust, unless `--yes` is given. On `n`, it stops before it
 trusts that name; the names it trusted before stay trusted, as with
 `brew reinstall`. With `--dry-run`, it doesn't trust a name: it stops at a
-name it can't load with Homebrew's error, which says how to trust it.
+name it can't load with Homebrew's error, which says how to trust it. It
+doesn't trust a name right after an option that isn't its own, such as a
+formula's option, given without `=`: the name may be that option's value.
+Unless that name is already trusted, it then stops with Homebrew's error;
+`brew reinstall` stops there too if the name's tap isn't installed, and goes
+on otherwise. Give such an option after the names, or its value after `=`, to
+avoid this.
 
 Unlike `brew install` and `brew upgrade`, `brew reinstall` doesn't auto-update
 first, and neither does `brew reinstall-timed`. It prints what

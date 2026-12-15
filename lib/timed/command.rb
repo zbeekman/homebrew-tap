@@ -54,7 +54,10 @@ module Timed
     # trusted. As the wrapped command does, it asks first in a terminal unless
     # `--no-ask`, exits on `n`, and trusts nothing with `--dry-run`. With
     # `install_taps`, it first installs the tap of each name, as `brew install`
-    # does. Stops on a Homebrew older than `MINIMUM_HOMEBREW`.
+    # does. Before any `--`, it skips a name right after an option it doesn't
+    # know given without `=`, which may be that option's value; the parse then
+    # stops on that name unless it is trusted. Stops on a Homebrew older than
+    # `MINIMUM_HOMEBREW`.
     sig {
       params(command: T.class_of(Homebrew::AbstractCommand), argv: T::Array[String], install_taps: T::Boolean).void
     }
@@ -74,7 +77,14 @@ module Timed
       # rubocop:disable Style/SendWithLiteralMethodName
       return if args.public_send(:dry_run?)
 
-      names = args.remaining.reject { |arg| arg.start_with?("-") }
+      # Brew takes each word after `--` as a name. An option before it is a
+      # formula's, unknown until its formula loads, so the word after one
+      # given without `=` may be its value, not a name.
+      remaining = args.remaining
+      options_end = remaining.index("--") || remaining.length
+      names = remaining.first(options_end).zip([nil, *remaining])
+                       .reject { |arg, before| arg.start_with?("-") || before&.match?(/\A-[^=]*\z/) }
+                       .map(&:first) + remaining.drop(options_end + 1)
       names.each { |name| Tap.with_formula_name(name)&.first&.ensure_installed! } if install_taps
       Homebrew::Trust.trust_fully_qualified_items!(names, type: args.only_formula_or_cask,
                                                           ask:  !args.public_send(:no_ask?))

@@ -30,7 +30,12 @@ terminal, it asks Homebrew's question about the trust change before each name
 it doesn't already trust, unless `--yes` is given. On `n`, it stops before it
 trusts that name; the names it trusted before stay trusted, as with
 `brew upgrade`. With `--dry-run`, it doesn't trust a name: it stops at a name
-it can't load with Homebrew's error, which says how to trust it. It then
+it can't load with Homebrew's error, which says how to trust it. It doesn't
+trust a name right after an option that isn't its own, such as a formula's
+option, given without `=`: the name may be that option's value. Unless that
+name is already trusted, it then stops with Homebrew's error; `brew upgrade`
+stops there too if the name's tap isn't installed, and goes on otherwise. Give
+such an option after the names, or its value after `=`, to avoid this. It then
 auto-updates as `brew upgrade` does, unless `$HOMEBREW_NO_AUTO_UPDATE` is set,
 and runs again from the start if that fetched anything; `brew upgrade`
 auto-updates before it trusts. Then it prints the plan from

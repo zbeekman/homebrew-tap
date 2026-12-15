@@ -13,14 +13,16 @@ module TimedTapHelper
 
   requires_ancestor { TimedCaskHelper }
 
-  # Writes `tap` as `brew tap` leaves it, with the formula `foo` and the cask
-  # `bar`, both at 2.0.
-  sig { params(tap: Tap).void }
-  def write_tap(tap)
+  # Writes `tap` as `brew tap` leaves it, with the formula `foo`, which has
+  # the options `foo_options`, and the cask `bar`, both at 2.0.
+  sig { params(tap: Tap, foo_options: T::Array[String]).void }
+  def write_tap(tap, foo_options: [])
     tap.formula_dir.mkpath
+    options = foo_options.map { |option| "option #{option.inspect}" }.join("\n")
     (tap.formula_dir/"foo.rb").write <<~RUBY
       class Foo < Formula
         url "https://brew.sh/foo-2.0.tgz"
+        #{options}
       end
     RUBY
     tap.cask_dir.mkpath
