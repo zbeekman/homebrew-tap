@@ -66,7 +66,7 @@ Homebrew's interactive debugger is turned off, as its prompt couldn't be
 answered. It orders the formulae by estimates from earlier runs, dependencies
 first, then quickest first, and runs `brew install` or `brew upgrade` once per
 batch (`brew reinstall` once), so quick builds finish early and long ones never
-hold them up.
+hold them up. They need Homebrew 7.0.21 or newer.
 
 Trust the commands once, or the whole tap with `brew trust zbeekman/tap`:
 
@@ -87,7 +87,8 @@ brew build-times stats                        # the times estimates come from
 ```
 
 - They ask for confirmation once for the whole run, by the rules of the
-  command they wrap; `--yes` skips that, and without a terminal they carry on
+  command they wrap, and, as it does, before they trust a formula or cask
+  named with its tap; `--yes` skips both, and without a terminal they carry on
   unasked, as Homebrew does, so they can run unattended.
 - Each formula's times go in `build-log.json` in `$HOMEBREW_USER_CONFIG_HOME`,
   shown by `brew build-times`, and in its install receipt under

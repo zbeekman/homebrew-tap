@@ -9,6 +9,7 @@
 require "api/source_download"
 require "ask"
 require "caveats"
+require "cli/named_args"
 require "cask/cask"
 require "cask/reinstall"
 require "cask/upgrade"
@@ -1522,8 +1523,9 @@ RSpec.describe "brew internals", type: :system do
       expect(updates).to eq("install" => update, "upgrade" => update, "reinstall" => "")
     end
 
-    # `InstallTimed#run`, which installs the taps of the names it is given,
-    # then loads them all as `brew install` does, before anything else.
+    # `Timed::Command.trust_named`, which installs the taps of the names
+    # `brew install-timed` is given, and `InstallTimed#run`, which then loads
+    # them all as `brew install` does, before anything else.
     it "installs the taps of the names it is given, then loads every name before it installs anything" do
       steps = []
       allow_any_instance_of(Tap).to receive(:ensure_installed!) { |tap| steps << tap.name }
@@ -1532,8 +1534,8 @@ RSpec.describe "brew internals", type: :system do
       expect(catch(:loaded) { command.run }).to eq(["user/tap", { method: :bottle, warn: false }])
     end
 
-    # `InstallTimed#run`, `UpgradeTimed#named_items` and `ReinstallTimed#run`,
-    # which neither install a tap nor trust a name with `--dry-run`.
+    # `Timed::Command.trust_named`, which neither installs a tap nor trusts a
+    # name with `--dry-run`.
     it "neither installs a tap nor trusts a name with `--dry-run`, nor does `brew upgrade --dry-run`, as the " \
        "`--dry-run` of `brew install-timed`, `brew upgrade-timed` and `brew reinstall-timed` doesn't, for a " \
        "formula and a cask from a tap that isn't installed, and from one that isn't trusted" do
@@ -1564,6 +1566,48 @@ RSpec.describe "brew internals", type: :system do
       end
       untouched = runs.to_h { |tapped, item| [[tapped, item], [tapped, {}]] }
       expect(left).to eq(commands.transform_values { untouched })
+    end
+
+    # `Timed::Command.trust_named`, which trusts the names given to the
+    # `-timed` commands before they parse them, as brew's commands trust them
+    # before they load them.
+    it "trusts a formula and a cask it is given from a tap that isn't trusted, then loads them, as " \
+       "`brew install-timed`, `brew upgrade-timed` and `brew reinstall-timed` do, with or without `--no-ask`" do
+      tap = Tap.fetch("user", "tap")
+      allow(Timed::Command).to receive(:auto_update)
+      allow(Homebrew::Ask).to receive(:interactive?).and_return(false)
+      # Each run stops where it first loads the names it is given.
+      [:to_formulae_and_casks, :to_formulae_and_casks_and_unavailable].each do |method|
+        allow_any_instance_of(Homebrew::CLI::NamedArgs).to receive(method).and_wrap_original do |original, **options|
+          throw :loaded, original.call(**options).map { |item| item.is_a?(Exception) ? item.class : item.full_name }
+        end
+      end
+      # RuboCop's project index only sees this tap, so it takes brew's
+      # commands for typos of the tap's.
+      # rubocop:disable Lint/NameTypo
+      commands = { "install"   => [Homebrew::Cmd::InstallCmd, Homebrew::Cmd::InstallTimed],
+                   "upgrade"   => [Homebrew::Cmd::UpgradeCmd, Homebrew::Cmd::UpgradeTimed],
+                   "reinstall" => [Homebrew::Cmd::Reinstall, Homebrew::Cmd::ReinstallTimed] }
+      # rubocop:enable Lint/NameTypo
+      runs = [%w[user/tap/foo], %w[--no-ask user/tap/foo], %w[user/tap/bar], %w[--no-ask user/tap/bar]]
+      outcomes = commands.to_h do |name, pair|
+        [name, pair.map do |command|
+          # As in a real run, where brew's parser loads no named formula for
+          # the `brew install` or `brew upgrade` it is running without flags.
+          allow(Homebrew).to receive(:running_command).and_return(command.command_name)
+          runs.to_h do |argv|
+            write_tap(tap)
+            loaded = T.let(nil, T.nilable(T::Array[T.any(String, T::Class[T.anything])]))
+            outcome = tap_outcome(tap) { loaded = catch(:loaded) { command.new(argv).run } }
+            [argv, [*outcome.drop(1), loaded]]
+          end
+        end]
+      end
+      formula = [{ "trustedformulae" => %w[user/tap/foo] }, nil, %w[user/tap/foo]]
+      cask = [{ "trustedcasks" => %w[user/tap/bar] }, nil, %w[user/tap/bar]]
+      trusted = { %w[user/tap/foo] => formula, %w[--no-ask user/tap/foo] => formula,
+                  %w[user/tap/bar] => cask, %w[--no-ask user/tap/bar] => cask }
+      expect(outcomes).to eq(commands.transform_values { [trusted, trusted] })
     end
 
     # `InstallTimed#run`, which asks as brew does, by

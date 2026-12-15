@@ -9,7 +9,6 @@ require "formula_installer"
 require "install"
 require "minimum_version"
 require "stringio"
-require "trust"
 require_relative "../lib/timed/build_log"
 require_relative "../lib/timed/command"
 require_relative "../lib/timed/estimates_table"
@@ -37,6 +36,7 @@ module Homebrew
 
       sig { override.params(argv: T::Array[String], formula: T.nilable(Formula)).void }
       def initialize(argv = ARGV.freeze, formula: nil)
+        Timed::Command.trust_named(self.class, argv)
         super
         @argv = T.let(argv.dup, T::Array[String])
       end
@@ -215,11 +215,6 @@ module Homebrew
       def named_items
         return [] if args.named.empty?
 
-        # As `brew upgrade` does. A dry run doesn't trust a name, so brew's
-        # error stops it at a name it can't load.
-        unless args.dry_run?
-          Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
-        end
         items = args.named.to_formulae_and_casks_and_unavailable(method: :resolve)
         items.grep(Formula) + items.grep(Cask::Cask)
       end
