@@ -13,7 +13,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Check commit format
-        uses: Homebrew/actions/check-commit-format@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+        uses: Homebrew/actions/check-commit-format@0b16b605ebbe8881267b416ec353d8c56db035f2 # 2026.12.16.1
         with:
           # The package checks manage labels for homebrew-core's autosquash
           # bot; the formula commit checks below cover what applies here.
