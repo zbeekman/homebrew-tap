@@ -502,8 +502,8 @@ module Timed
     private_class_method :depends_on
 
     # Those of the installed `dependents` with broken library linkage, as
-    # brew finds them after upgrading (`Upgrade.check_broken_dependents`,
-    # which is private).
+    # brew finds them after upgrading: a copy of the linkage scan of the
+    # private `Upgrade.check_broken_dependents`.
     sig { params(dependents: T::Array[Formula]).returns(T::Array[Formula]) }
     def self.broken_dependents(dependents)
       CacheStoreDatabase.use(:linkage) do |db|
