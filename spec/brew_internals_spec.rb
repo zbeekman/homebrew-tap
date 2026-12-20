@@ -2211,10 +2211,10 @@ RSpec.describe "brew internals", type: :system do
       steps
     end
 
-    # `Timed::Command.broken_dependents`, which copies the private
-    # `Upgrade.check_broken_dependents`, and `.dependents_to_check`, which
-    # `Timed::Command.linkage_call` gives it, and which, of the core pours,
-    # checks only the dependents built from source, as brew checks none.
+    # `Timed::Command.broken_dependents`, which copies the linkage scan of the
+    # private `Upgrade.check_broken_dependents`, and `.dependents_to_check`,
+    # which `Timed::Command.linkage_call` gives it, and which, of the core
+    # pours, checks only the dependents built from source, as brew checks none.
     it "finds them among the installed dependents, with a keg, of the non-core formulae it installed, by " \
        "`LinkageChecker`, as `Timed::Command.broken_dependents` does" do
       broken = after_install.filter_map { |step, name| name if step == :reinstalled }
@@ -2408,17 +2408,26 @@ RSpec.describe "brew internals", type: :system do
     it "include none from dependents brew rebuilds or upgrades after its heading, or a failed post-install",
        :aggregate_failures do
       # Brew prints a heading `DEPENDENTS` matches before it upgrades the
-      # dependents of upgraded formulae, whether one or more, and another
-      # before it checks for broken ones to rebuild: each before the work it
-      # announces, which prints a marker here.
-      markers = { upgrade_formulae: "<upgrading dependents>", check_broken_dependents: "<checking dependents>" }
-      markers.each do |method, marker|
-        allow(Homebrew::Upgrade).to receive(method) do
-          # Into brew's output, which `output` captures below.
-          puts marker # rubocop:disable RSpec/Output
-          []
-        end
+      # outdated dependents of upgraded formulae, whether one or more, and
+      # another before it reinstalls a broken one from source: each before
+      # the work it announces, which prints a marker here.
+      markers = { upgraded: "<upgrading dependents>", reinstalled: "<reinstalling dependents>" }
+      allow(Homebrew::Install).to receive(:fetch_formulae) { |installers| installers }
+      allow(Homebrew::Upgrade).to receive(:upgrade_formulae) do
+        # Into brew's output, which `output` captures below.
+        puts markers.fetch(:upgraded) # rubocop:disable RSpec/Output
+        []
       end
+      allow(Homebrew::Reinstall).to receive(:reinstall_formula) do
+        # Into brew's output, which `output` captures below.
+        puts markers.fetch(:reinstalled) # rubocop:disable RSpec/Output
+      end
+      # The one installed dependent of the upgraded formulae, with broken
+      # linkage.
+      broken = plain_formula("broken")
+      installed_keg("broken", "1.0")
+      allow(LinkageChecker).to receive(:new)
+        .and_return(instance_double(LinkageChecker, broken_library_linkage?: true))
       run = lambda do |count|
         formulae = lambda do |prefix|
           Array.new(count) do |index|
@@ -2431,6 +2440,7 @@ RSpec.describe "brew internals", type: :system do
         end
         upgraded = formulae.call("up")
         dependents = formulae.call("dep")
+        upgraded.each { allow(it).to receive(:runtime_installed_formula_dependents).and_return([broken]) }
         allow(FormulaInstaller).to receive(:installed).and_return(upgraded.to_set)
         deps = Homebrew::Upgrade::Dependents.new(upgradeable: dependents, pinned: [], skipped: [])
         installers = dependents.map { FormulaInstaller.new(it) }
@@ -2440,7 +2450,7 @@ RSpec.describe "brew internals", type: :system do
         headings = satisfy("have each heading before its work for #{count} dependents") do |text|
           text.lines(chomp: true).filter_map do |line|
             Timed::Runner::DEPENDENTS.match?(line) ? :heading : markers.key(line)
-          end == [:heading, :upgrade_formulae, :heading, :check_broken_dependents]
+          end == [:heading, :upgraded, :heading, :reinstalled]
         end
         expect { run.call(count) }.to output(headings).to_stdout
       end
