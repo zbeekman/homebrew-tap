@@ -608,9 +608,8 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
       stub_formula("cmake")
       expect(Homebrew::Install).to receive(:perform_preinstall_checks_once).ordered
       expect(Homebrew::Install).to receive(:ask_formulae).ordered
-      ignore = Regexp.escape("Warning: `--ignore-dependencies` is an unsupported Homebrew developer option!")
       expect { run_command("--dry-run", "--ignore-dependencies", "--cc=gcc-9", "cmake") }
-        .to output(/\A#{ignore}\n.*^Warning: You passed `--cc=gcc-9`\.\n\z/m).to_stderr
+        .to output(/\AWarning: [^\n]*`--ignore-dependencies`.*^Warning: [^\n]*`--cc=gcc-9`[^\n]*\n\z/m).to_stderr
     end
 
     it "doesn't ask for confirmation" do

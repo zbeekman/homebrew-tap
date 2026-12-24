@@ -344,7 +344,7 @@ module Timed
                  "#{installed_names} were checked."
             raise
           end
-          ohai "No broken dependents found!" if broken.empty?
+          ohai "No broken dependents found." if broken.empty?
           repairable(broken, blocked:, excluded:, own:)
         end,
         finish: ->(left) { reinstall_command(left).join("\n") }

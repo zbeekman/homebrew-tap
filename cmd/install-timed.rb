@@ -66,12 +66,12 @@ module Homebrew
           end
           Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
         end
-        # As `brew install` warns, with its text.
+        # As `brew install` warns, before it loads the names.
         if args.ignore_dependencies?
           opoo <<~EOS
-            #{Tty.bold}`--ignore-dependencies` is an unsupported Homebrew developer option!#{Tty.reset}
+            #{Tty.bold}`--ignore-dependencies` is an unsupported Homebrew developer option.#{Tty.reset}
             Adjust your PATH to put any preferred versions of applications earlier in the
-            PATH rather than using this unsupported option!
+            PATH rather than using this unsupported option.
 
           EOS
         end
