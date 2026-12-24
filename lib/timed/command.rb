@@ -1062,7 +1062,8 @@ module Timed
       seen = [cask.full_name]
       pending = cask.depends_on.formula.map { |name| [:formula, name] } +
                 cask.depends_on.cask.map { |name| [:cask, name] } + container_needs(cask)
-      while (kind, name = pending.shift)
+      while (need = pending.shift)
+        kind, name = need
         if kind == :formula
           begin
             formula = Formulary.factory(name)
