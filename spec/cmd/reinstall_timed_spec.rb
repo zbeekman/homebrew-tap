@@ -551,7 +551,7 @@ RSpec.describe Homebrew::Cmd::ReinstallTimed do
       expect(Timed::Command).to receive(:dependents_to_check).with([having_attributes(full_name: "cmake")],
                                                                    poured: []).and_return([])
       expect { run_command("--yes", "llvm", "gcc", "cmake") }
-        .to output(/^==> Checking for dependents\b.*\n==> No broken dependents\b/).to_stdout
+        .to output(/^==> Checking for dependents\b.*\n==> No broken dependents found\b/).to_stdout
     end
 
     describe "with only pinned formulae, which it reinstalls none of" do
