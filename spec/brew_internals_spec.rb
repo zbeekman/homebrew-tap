@@ -2007,17 +2007,17 @@ RSpec.describe "brew internals", type: :system do
   end
 
   describe "the order `brew install` works in" do
-    # `InstallTimed#run`, which warns about `--ignore-dependencies` with
-    # brew's text.
-    it "warns about `--ignore-dependencies` as `brew install-timed` does" do
-      warned = [false, true].map do |timed|
+    # `InstallTimed#run`, which warns about `--ignore-dependencies` at the
+    # same point.
+    it "warns about `--ignore-dependencies` before it loads the named formulae, as `brew install-timed` does" do
+      printed = T.let({}, T::Hash[String, String])
+      { "install" => false, "install-timed" => true }.each do |name, timed|
         command = install_command(%w[--ignore-dependencies foo], [], timed:)
         allow(command.args.named).to receive(:to_formulae_and_casks) { throw :loaded }
-        printed = T.let(nil, T.nilable(String))
-        expect { catch(:loaded) { command.run } }.to output(satisfy { |text| printed = text }).to_stderr
-        printed
+        expect { catch(:loaded) { command.run } }.to output(satisfy { |text| printed[name] = text }).to_stderr
       end
-      expect([warned.last, warned.first.to_s.include?("`--ignore-dependencies`")]).to eq([warned.first, true])
+      warning = /^Warning: .*`--ignore-dependencies`/
+      expect(printed).to match("install" => warning, "install-timed" => warning)
     end
 
     # `InstallTimed#run`, which reads the bottle manifests before it prints

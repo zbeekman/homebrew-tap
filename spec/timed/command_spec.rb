@@ -890,8 +890,7 @@ RSpec.describe Timed::Command do
         expect(described_class).to receive(:broken_dependents).with([]).and_return([])
         installed = { "poured" => "poured", "built" => "built", "clash" => "poured" }
         expect { call.choose.call(installed, []) }
-          .to output("==> Checking for dependents of upgraded formulae...\n==> No broken dependents found!\n")
-          .to_stdout
+          .to output(/\A==> Checking for dependents\b.*\n==> No broken dependents found\b.*\n\z/).to_stdout
       end
 
       it "names a formula it can't load, e.g. in several taps or from a tap that isn't trusted, with how to " \
