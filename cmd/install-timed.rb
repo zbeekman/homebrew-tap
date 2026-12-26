@@ -10,7 +10,6 @@ require "diagnostic"
 require "download_queue"
 require "formula_installer"
 require "install"
-require "trust"
 require "upgrade"
 require_relative "../lib/timed/build_log"
 require_relative "../lib/timed/command"
@@ -42,6 +41,7 @@ module Homebrew
 
       sig { override.params(argv: T::Array[String], formula: T.nilable(Formula)).void }
       def initialize(argv = ARGV.freeze, formula: nil)
+        Timed::Command.trust_named(self.class, argv, install_taps: true)
         super
         @argv = T.let(argv.dup, T::Array[String])
       end
@@ -58,14 +58,6 @@ module Homebrew
         # As `brew install` does, which has disabled it.
         odisabled "`brew install --env`", "`env :std` in specific formula files" if args.env.present?
 
-        # As `brew install` does. A dry run neither installs a tap nor trusts
-        # a name, so brew's error stops it at a name it can't load.
-        unless args.dry_run?
-          args.named.each do |name|
-            (Tap.with_formula_name(name) || Tap.with_cask_token(name))&.first&.ensure_installed!
-          end
-          Homebrew::Trust.trust_fully_qualified_items!(args.named, type: args.only_formula_or_cask)
-        end
         # As `brew install` warns, before it loads the names.
         if args.ignore_dependencies?
           opoo <<~EOS
@@ -134,14 +126,6 @@ module Homebrew
                                               overwrite: args.overwrite?,
                                               installed_on_request: !args.as_dependency? && !args.dry_run?)
           end
-        rescue ArgumentError => e
-          # Brew before 7.0.13 has no `installed_on_request:` here.
-          raise unless e.message.include?("installed_on_request")
-
-          raise <<~EOS.chomp
-            `brew #{self.class.command_name}` needs Homebrew 7.0.13 or newer; this is #{HOMEBREW_VERSION}.
-            Run `brew update`, then run this command again.
-          EOS
         ensure
           # Whatever happens, as brew may be stopping the command.
           build_times.each do |formula, times|
