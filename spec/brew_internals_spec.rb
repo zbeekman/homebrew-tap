@@ -733,7 +733,8 @@ RSpec.describe "brew internals", type: :system do
       RUBY
       calls = []
       all.select { |artifact| artifact.respond_to?(:uninstall_phase) }.each do |artifact|
-        allow(artifact).to receive(:uninstall_phase) do |**options|
+        # Without the `*`, Sorbet infers an array for `options`.
+        allow(artifact).to receive(:uninstall_phase) do |*, **options|
           calls << [artifact.class.dsl_key, options.slice(:skip, :force, :successor, :upgrade, :reinstall)]
         end
       end
