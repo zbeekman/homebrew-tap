@@ -4,6 +4,7 @@
 require "abstract_command"
 require "ask"
 require "cask/caskroom"
+require "cask/upgrade"
 require "cmd/upgrade"
 require "formula_installer"
 require "install"
