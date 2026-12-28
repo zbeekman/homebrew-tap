@@ -1,6 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
+require "cask/cask"
 require "find"
 require "sorbet-runtime"
 

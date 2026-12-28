@@ -2347,6 +2347,9 @@ RSpec.describe "brew internals", type: :system do
        "before its summary" do
       installer = FormulaInstaller.new(foo)
       allow(installer).to receive_messages(compute_dependencies: [], lock: nil)
+      # Brew may read it to verify the bottle's attestation before it extracts
+      # the bottle.
+      stub_bottle_manifest(foo)
       # Stops the install where it extracts the bottle.
       allow_any_instance_of(Bottle).to receive(:stage) { throw :staging }
       lines = []

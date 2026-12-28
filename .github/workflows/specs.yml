@@ -134,6 +134,10 @@ jobs:
 
       - run: brew upgrade-timed --dry-run tree
 
+      # Naming only formulae skips the search for outdated casks. Only casks,
+      # as brew fails if the image has an outdated formula it can't upgrade.
+      - run: brew upgrade-timed --dry-run --cask
+
       - run: brew reinstall-timed --yes tree
 
       - name: Check the reinstall

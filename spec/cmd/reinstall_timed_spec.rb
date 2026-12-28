@@ -11,11 +11,13 @@ require_relative "../../cmd/reinstall-timed"
 require_relative "../support/bottles"
 require_relative "../support/casks"
 require_relative "../support/llm"
+require_relative "../support/processes"
 require_relative "../support/taps"
 
 RSpec.describe Homebrew::Cmd::ReinstallTimed do
   include TimedBottleHelper
   include TimedCaskHelper
+  include TimedProcessHelper
   include TimedTapHelper
 
   let(:database) { Pathname(ENV.fetch("HOMEBREW_USER_CONFIG_HOME"))/"build-log.json" }
@@ -622,6 +624,13 @@ RSpec.describe Homebrew::Cmd::ReinstallTimed do
         iterm2: `uninstall pkgutil` runs as root
       EOS
       expect(brew_calls).to eq([])
+    end
+
+    it "prints the plan for one with only what the command itself loads" do
+      write_tap(CoreCaskTap.instance)
+      stub_cask("bar", "2.0")
+      expect(run_alone("reinstall-timed", "--dry-run", "bar"))
+        .to eq(["==> Would reinstall 1 cask:\nbar\n==> Would reinstall 1 cask first\nbar\n", ""])
     end
 
     it "reinstalls casks first and last around the formulae with the cask flags, zapping with `--zap`" do

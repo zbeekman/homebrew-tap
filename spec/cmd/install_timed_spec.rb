@@ -11,11 +11,13 @@ require_relative "../../cmd/install-timed"
 require_relative "../support/bottles"
 require_relative "../support/casks"
 require_relative "../support/llm"
+require_relative "../support/processes"
 require_relative "../support/taps"
 
 RSpec.describe Homebrew::Cmd::InstallTimed do
   include TimedBottleHelper
   include TimedCaskHelper
+  include TimedProcessHelper
   include TimedTapHelper
 
   let(:database) { Pathname(ENV.fetch("HOMEBREW_USER_CONFIG_HOME"))/"build-log.json" }
@@ -1234,6 +1236,12 @@ RSpec.describe Homebrew::Cmd::InstallTimed do
         ==> Would install 1 cask last
         iterm2: `uninstall quit` may raise a dialog
       EOS
+    end
+
+    it "prints the plan for one with only what the command itself loads" do
+      write_tap(CoreCaskTap.instance)
+      stub_cask("bar")
+      expect(run_alone("install-timed", "--dry-run", "bar")).to eq(["==> Would install 1 cask first\nbar\n", ""])
     end
 
     it "installs and upgrades casks first and last around the batches with the cask flags, as brew would " \
