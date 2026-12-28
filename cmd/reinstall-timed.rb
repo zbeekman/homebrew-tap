@@ -4,6 +4,8 @@
 require "abstract_command"
 require "ask"
 require "cmd/reinstall"
+require "development_tools"
+require "formula_installer"
 require "install"
 require "reinstall"
 require "trust"
