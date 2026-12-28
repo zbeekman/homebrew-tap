@@ -825,6 +825,22 @@ RSpec.describe Homebrew::Cmd::UpgradeTimed do
       expect { run_command("--dry-run", "current-app") }.not_to output.to_stdout
     end
 
+    # In a process of its own, as other specs load parts of brew the command
+    # may not. It has the test prefix, and `true` for its calls to brew.
+    it "lists them with only what the command itself loads" do
+      write_tap(CoreCaskTap.instance)
+      stub_cask("bar")
+      env = { "HOMEBREW_BREW_FILE" => "/usr/bin/true", "HOMEBREW_NO_INSTALL_FROM_API" => "1",
+              "HOMEBREW_TEST_TMPDIR" => TEST_TMPDIR }
+      script = "require ARGV.shift; Homebrew::Cmd::UpgradeTimed.new(ARGV).run"
+      command = File.expand_path("../../cmd/upgrade-timed.rb", __dir__)
+      result = Bundler.with_unbundled_env do
+        Open3.capture3(env, *HOMEBREW_RUBY_EXEC_ARGS.map(&:to_s), "-r#{HOMEBREW_LIBRARY_PATH}/global",
+                       "-e", script, command, "--dry-run")
+      end
+      expect(result.first(2)).to eq(["==> Would upgrade 1 cask first\nbar\n", ""])
+    end
+
     it "runs only the preview with `--dry-run`" do
       stub_cask("firefox")
       run_command("--dry-run")
