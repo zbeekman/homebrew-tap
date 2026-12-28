@@ -134,6 +134,9 @@ jobs:
 
       - run: brew upgrade-timed --dry-run tree
 
+      # Naming only formulae skips the search for outdated casks.
+      - run: brew upgrade-timed --dry-run
+
       - run: brew reinstall-timed --yes tree
 
       - name: Check the reinstall
