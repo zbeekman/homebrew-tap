@@ -135,6 +135,21 @@ RSpec.describe Homebrew::Cmd::ReinstallTimed do
                                     "use `brew reinstall --interactive` instead.")
     end
 
+    it "stops before it does anything on a Homebrew older than 7.0.21, saying to update it" do
+      stub_const("HOMEBREW_VERSION", "7.0.20")
+      tap = Tap.fetch("user", "tap")
+      write_tap(tap)
+      error = T.let(nil, T.nilable(String))
+      outcome = tap_outcome(tap) do
+        run_command("--yes", "user/tap/bar")
+      rescue RuntimeError => e
+        error = e.message
+      end
+      expect([outcome, error, brew_calls])
+        .to eq([[true, {}, nil], "`brew reinstall-timed` needs Homebrew 7.0.21 or newer; this is 7.0.20.\n" \
+                                 "Run `brew update`, then run this command again.", []])
+    end
+
     it "fails on unknown `--exclude` and `--guess` names, naming the flag" do
       stub_formula("cmake")
       errors = %w[--exclude=nope --guess=nope=1m].to_h do |flag|
@@ -162,6 +177,60 @@ RSpec.describe Homebrew::Cmd::ReinstallTimed do
       expect([errors, brew_calls])
         .to eq([{ "formula" => BuildFlagsError.new(["--build-from-source"], bottled: false).message,
                   "casks"   => BuildFlagsError.new(["--build-from-source"]).message }, []])
+    end
+  end
+
+  describe "trust" do
+    it "asks brew's question in a terminal, as `brew reinstall` does, before it trusts a formula or a cask it is " \
+       "given from a tap that isn't trusted, and stops on `n`; with `--yes`, trusts and reinstalls it unasked" do
+      tap = Tap.fetch("user", "tap")
+      runs = [%w[user/tap/foo], %w[user/tap/bar], %w[--yes user/tap/foo], %w[--yes user/tap/bar]]
+      outcomes = runs.to_h do |argv|
+        write_tap(tap)
+        brew_calls.clear
+        asked = T.let(nil, T.nilable(T::Boolean))
+        exited = T.let(nil, T.nilable(T::Boolean))
+        outcome = tap_outcome(tap) do
+          printed, exited = answering_no { run_command(*argv) }
+          asked = printed.include?("Do you want to proceed with the trust change?")
+        end
+        [argv, [*outcome, asked, exited, brew_calls.flatten.include?(argv.last)]]
+      end
+      expect(outcomes).to eq(
+        %w[user/tap/foo]       => [true, {}, nil, true, true, false],
+        %w[user/tap/bar]       => [true, {}, nil, true, true, false],
+        %w[--yes user/tap/foo] => [true, { "trustedformulae" => %w[user/tap/foo] }, nil, false, false, true],
+        %w[--yes user/tap/bar] => [true, { "trustedcasks" => %w[user/tap/bar] }, nil, false, false, true],
+      )
+    end
+
+    it "doesn't trust the value of a formula's option, as `brew reinstall` doesn't, before or after the formula; " \
+       "so stops with brew's error on a name right after an option it doesn't know" do
+      tap = Tap.fetch("user", "tap")
+      other = Tap.fetch("other", "tap")
+      runs = [%w[--yes user/tap/foo --with-config other/tap/bar], %w[--yes --with-config other/tap/bar user/tap/foo],
+              %w[--yes --with-config=other/tap/bar user/tap/foo], %w[--yes --with-debug -- user/tap/foo],
+              %w[--yes -- --with-debug user/tap/foo], %w[--yes --with-debug user/tap/foo]]
+      outcomes = runs.to_h do |argv|
+        write_tap(tap, foo_options: %w[with-config= with-debug])
+        write_tap(other)
+        outcome = T.let(nil, T.nilable([T::Boolean, T::Hash[String, T::Array[String]], T.nilable(String)]))
+        tap_outcome(other) { outcome = tap_outcome(tap) { run_command(*argv) } }
+        # A `foo` the run installs would come from another tap for the next.
+        FileUtils.rm_rf [HOMEBREW_CELLAR/"foo", HOMEBREW_PREFIX/"opt/foo"]
+        [argv, outcome]
+      end
+      trusted_foo = [true, { "trustedformulae" => %w[user/tap/foo] }, nil]
+      expect(outcomes).to match(
+        %w[--yes user/tap/foo --with-config other/tap/bar] => trusted_foo,
+        %w[--yes --with-config other/tap/bar user/tap/foo] => trusted_foo,
+        %w[--yes --with-config=other/tap/bar user/tap/foo] => trusted_foo,
+        %w[--yes --with-debug -- user/tap/foo]             => trusted_foo,
+        %w[--yes -- --with-debug user/tap/foo]             => trusted_foo,
+        %w[--yes --with-debug user/tap/foo]                => [true, {}, a_string_including(
+          "brew trust --formula user/tap/foo",
+        )],
+      )
     end
   end
 

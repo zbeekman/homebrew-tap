@@ -54,15 +54,26 @@ row is the dependencies of a named formula, which have no estimates yet: they
 are ordered dependencies first, then by name, and are never split into batches
 by speed, only by `--last`.
 
-It first auto-updates as `brew install` does, unless `$HOMEBREW_NO_AUTO_UPDATE`
-is set, and runs again from the start if that fetched anything. As
-`brew install` does, it then taps the tap of each name given with one, e.g.
-`user/repo/formula`. With `--dry-run`, it neither taps a tap nor trusts a
-name: it stops at a name it can't load with Homebrew's error, which says how
-to tap or trust it. `brew install --dry-run` still taps and trusts in Homebrew
-7.0.20 and older releases. Then it does what `brew install` does before
-printing its plan, once for the whole run and mostly in the same order: it
-warns about `--ignore-dependencies`, has Homebrew check each named formula
+As `brew install` does, it first taps the tap of each name given with one,
+e.g. `user/repo/formula`, then trusts each formula or cask so named, one at a
+time, unless Homebrew trusts its tap implicitly: an official Homebrew tap with
+its default remote or none. In a terminal, it asks Homebrew's question
+about the trust change before each name it doesn't already trust, unless
+`--yes` is given. On `n`, it stops before it trusts that name; the taps stay
+installed, and the names it trusted before stay trusted, as with `brew install`.
+It neither taps nor trusts a name right after an option that isn't its own,
+such as a formula's option, given without `=`: the name may be that option's
+value. Unless that name is already trusted, it then stops with Homebrew's
+error; `brew install` stops there too if the name's tap isn't installed, and
+goes on otherwise. Give such an option after the names, or its value after
+`=`, to avoid this.
+With `--dry-run`, it neither taps a tap nor trusts a name: it stops at a name
+it can't load with Homebrew's error, which says how to tap or trust it. It then
+auto-updates as `brew install` does, unless `$HOMEBREW_NO_AUTO_UPDATE` is set,
+and runs again from the start if that fetched anything; `brew install`
+auto-updates before it taps or trusts. Then it does what `brew install` does
+before printing its plan, once for the whole run and mostly in the same order:
+it warns about `--ignore-dependencies`, has Homebrew check each named formula
 (with its messages about those it won't install), checks those it will
 (deprecated, disabled, `$HOMEBREW_FORBIDDEN_*`), runs Homebrew's preinstall
 checks, which can stop it, warns about `--cc` and fetches the bottle manifests
@@ -122,7 +133,9 @@ instead. Casks are installed too, before or after the batches: see
 
 `brew install-timed` is a command in this tap. Trust it once with
 `brew trust --command zbeekman/tap/install-timed`, or trust the whole tap. See
-[Tap Trust](https://docs.brew.sh/Tap-Trust).
+[Tap Trust](https://docs.brew.sh/Tap-Trust). It needs Homebrew 7.0.21 or
+newer: on an older one, it stops before it does anything and says to run
+`brew update`.
 
 ## Running
 
